@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# waybar module "custom/updates" (waybar/config.jsonc): how many official packages can be upgraded.
+# Linked to ~/.config/waybar/updates by install.sh.
+#
+#   updates            JSON for waybar: 󰏔 N, the packages in the tooltip; nothing (hidden) when N is 0
+#   updates upgrade    click: sudo pacman -Syu in this terminal, then the module refreshes
+#
+# checkupdates (pacman-contrib) syncs its own copy of the package database, so it needs no root and
+# leaves pacman's alone. Offline it fails, and the module just stays hidden. AUR packages are not
+# counted.
+
+kernels='^(linux|linux-lts) '
+
+status() {
+  local list n tip class=normal
+  list=$(checkupdates 2>/dev/null) || list=""
+  n=$(grep -c . <<<"$list")
+  if [ "$n" -eq 0 ]; then
+    echo '{"text": ""}'
+    return
+  fi
+  tip="$n updates\n\n$(sed -E 's/ -> / → /' <<<"$list" | sed ':a;N;$!ba;s/\n/\\n/g')\n\n"
+  if grep -qE "$kernels" <<<"$list"; then
+    class=kernel
+    tip+="a kernel is in the list: reboot after upgrading\n"
+  fi
+  tip+="click: upgrade (sudo pacman -Syu)"
+  printf '{"text": "󰏔 %s", "tooltip": "%s", "class": "%s"}\n' "$n" "$tip" "$class"
+}
+
+upgrade() {
+  local kernel=""
+  checkupdates 2>/dev/null | grep -qE "$kernels" && kernel=1
+  sudo pacman -Syu
+  local rc=$?
+  pkill -RTMIN+8 waybar
+  echo
+  if [ "$rc" -ne 0 ]; then
+    echo "pacman failed (exit $rc): nothing or only part was upgraded."
+  elif [ -n "$kernel" ]; then
+    echo "Done. A new kernel was installed: reboot when you can."
+  else
+    echo "Done."
+  fi
+  read -r -p 'Enter closes. '
+}
+
+case "${1:-}" in
+  upgrade) upgrade ;;
+  *) status ;;
+esac

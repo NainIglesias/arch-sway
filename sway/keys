@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Super+/ (sway/config): the keys, searchable in fuzzel. They come from the Keys table in this
+# repo's README, so the list is always the one documented there. Only the first part of each
+# row is shown; the README has the rest. Linked to ~/.config/sway/keys by install.sh.
+set -euo pipefail
+
+readme="$(dirname "$(readlink -f "$0")")/../README.md"
+max=56
+
+# rows of the table under "## Keys": | `Super+p` | open a project: ... |
+awk '/^## Keys/ { on = 1; next } on && /^## / { exit } on && /^\| / && !/^\| Keys / && !/^\|---/' "$readme" |
+  sed -E 's/^\| (.*) \| (.*) \|$/\1\t\2/; s/`//g' |
+  # shorter keys so the column stays narrow: Super+b / Super+v -> Super+b/v
+  sed -E 's#(Super\+Shift\+)([^ ]+) / Super\+Shift\+#\1\2/#; s# / Super\+#/#g; s#^Fn volume, mic and brightness keys#Fn sound and light keys#' |
+  while IFS=$'\t' read -r keys action; do
+    # only the first part: what comes before the first ": ", " (" or "; ", cut if still long
+    action=${action%%: *}; action=${action%% (*}; action=${action%%; *}
+    [ "${#action}" -le "$max" ] || action="${action:0:max}…"
+    # pad by characters, not bytes (printf's %-26s miscounts …)
+    pad=$((26 - ${#keys})); [ "$pad" -gt 0 ] || pad=1
+    printf '%s%*s%s\n' "$keys" "$pad" '' "$action"
+  done |
+  fuzzel --dmenu --width 84 --lines 15 --prompt 'keys  ' >/dev/null || true

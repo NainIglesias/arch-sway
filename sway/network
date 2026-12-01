@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Click on the network in the bar (waybar/config.jsonc): nmtui, to pick a Wi-Fi or edit a
+# connection, in the desktop's colours instead of newt's blue and red. The names are foot's palette
+# (foot/foot.ini: tokyonight), so black is the background, blue #7aa2f7, magenta #bb9af7, gray #414868.
+# Linked to ~/.config/sway/network by install.sh.
+
+export NEWT_COLORS='
+root=white,default
+roottext=gray,default
+helpline=gray,default
+border=blue,black
+window=white,black
+shadow=default,default
+title=magenta,black
+button=black,blue
+actbutton=black,magenta
+compactbutton=white,black
+checkbox=white,black
+actcheckbox=black,blue
+entry=white,gray
+disentry=gray,black
+label=white,black
+listbox=white,black
+actlistbox=black,blue
+sellistbox=magenta,black
+actsellistbox=black,magenta
+textbox=white,black
+acttextbox=black,blue
+emptyscale=,gray
+fullscale=,blue
+'
+exec nmtui "$@"

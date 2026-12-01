@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Super+o (sway/config): find a file or folder in the home by name, like Everything. A floating
+# window: type part of a name (or an extension, .pdf) and the matches show below, each with its
+# folder in grey above the name. Arrows move, Enter opens it with its app (text files in Mousepad).
+# Linked to ~/.config/sway/find by install.sh.
+#
+#   find           the window (fzf inside a foot window)
+#   find open P    open P detached, so it outlives the window (fzf calls this)
+set -euo pipefail
+
+if [ "${1:-}" = open ]; then
+  setsid -f xdg-open "$2" >/dev/null 2>&1
+  exit 0
+fi
+
+if [ -z "${FIND_INSIDE:-}" ]; then
+  swaymsg -q '[app_id="find"] focus' 2>/dev/null && exit 0
+  FIND_INSIDE=1 exec foot --app-id=find "$0"
+fi
+
+# Every file and folder in the home, the noisy ones left out (caches, git internals, installed
+# tools, browser profiles). fd also skips what .gitignore files ignore (build output, venvs).
+# Each entry is "folder/\nname\tpath" with a NUL at the end: fzf shows the folder (dimmed, ~ for
+# the home) over the name, searches only the name, and prints the path.
+list() {
+  fd --hidden --absolute-path . "$HOME" \
+    --exclude .git --exclude .cache --exclude node_modules --exclude .venv --exclude .npm \
+    --exclude .local/share --exclude .mozilla --exclude .config/mozilla |
+    awk -v home="$HOME" '{
+      path = $0; dir = 0
+      if (path ~ /\/$/) { dir = 1; path = substr(path, 1, length(path) - 1) }
+      n = split(path, part, "/"); name = part[n]
+      parent = substr(path, 1, length(path) - length(name))
+      if (index(parent, home "/") == 1) parent = "~" substr(parent, length(home) + 1)
+      printf "\033[2m%s\033[0m\n%s%s\t%s%c", parent, name, (dir ? "/" : ""), path, 0
+    }'
+}
+
+choice=$(list | fzf --read0 --ansi --exact --ignore-case --layout=reverse --gap \
+  --delimiter='[\n\t]' --with-nth=$'{1}\n{2}' --nth=2 --accept-nth=3 \
+  --scheme=path --tiebreak=length,begin \
+  --prompt='  ' --ghost='part of a name, or an extension like .pdf' \
+  --info=inline-right --pointer='▌' --highlight-line \
+  --footer='Enter opens · Ctrl+y copies the path · Alt+Enter opens the folder · Esc closes' \
+  --bind='ctrl-y:execute-silent(printf %s {3} | wl-copy)+abort' \
+  --bind="alt-enter:become(\"$0\" open \"\$(dirname {3})\")" \
+  --color='bg+:#292e42,fg+:#c0caf5,hl:#7aa2f7,hl+:#7aa2f7,pointer:#bb9af7,prompt:#7aa2f7,info:#565f89,footer:#565f89,ghost:#565f89,gutter:-1') ||
+  exit 0
+if [ -n "$choice" ]; then "$0" open "$choice"; fi

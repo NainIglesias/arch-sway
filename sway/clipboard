@@ -1,0 +1,9 @@
+#!/bin/sh
+# Super+Shift+v (sway/config): pick something copied earlier in fuzzel and put it back on the
+# clipboard, ready for Ctrl+v. cliphist keeps the history (text and images). Linked to
+# ~/.config/sway/clipboard.
+# fuzzel shows the text and prints "<id>\t<text>", which cliphist decodes back to the original.
+# Esc prints nothing: stop there, or wl-copy would empty the clipboard.
+choice=$(cliphist list | fuzzel --dmenu --with-nth 2 --prompt 'clipboard  ') || exit 0
+[ -n "$choice" ] || exit 0
+printf '%s\n' "$choice" | cliphist decode | wl-copy

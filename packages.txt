@@ -1,0 +1,74 @@
+# pacman packages for the desktop. install.sh runs `pacman -S --needed` on them, plus the video
+# drivers for your graphics card (install.sh finds it: Intel or AMD).
+
+# --- base
+base-devel
+git
+openssh
+unzip
+man-db
+bash-completion
+linux-firmware
+sof-firmware            # sound on most recent laptops
+mesa                    # graphics (OpenGL) for Intel, AMD and virtual machines
+networkmanager
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol             # pick the headset or the mic (right click on the volume in the bar)
+pacman-contrib          # checkupdates (the bar), and paccache.timer keeps the package cache small
+bluez                   # Bluetooth (bluetooth.service); PipeWire plays to headphones on its own
+bluez-utils
+bluetui                 # pair and connect (click the Bluetooth icon in the bar)
+tlp                     # battery life on laptops (only enabled when there is a battery)
+brightnessctl           # screen brightness keys
+
+# --- desktop (sway)
+sway
+swaybg
+hyprlock                # lock screen: clock, the screen blurred behind, the password (hyprlock/)
+swaylock                # its fallback if hyprlock cannot start
+swayidle
+waybar
+fuzzel                  # app launcher
+mako                    # notifications
+wlsunset                # night light: warmer screen from 20:00 to 08:00
+libnotify               # notify-send
+batsignal               # low-battery warnings, suspends at 5%
+foot                    # terminal
+xorg-xwayland           # X11 apps
+polkit
+xdg-desktop-portal
+xdg-desktop-portal-wlr  # screen sharing in Firefox (Teams, Meet)
+xdg-desktop-portal-gtk  # file dialogs, and the dark mode Firefox and GTK4 apps follow
+xdg-utils
+xdg-user-dirs           # ~/Documents, ~/Downloads, ~/Pictures...
+wl-clipboard            # wl-copy / wl-paste
+cliphist                # clipboard history (Super+Shift+v)
+grim                    # screenshots
+slurp
+fd                      # Super+o: lists the files
+fzf                     # Super+o: the search box
+btop                    # Super+m: what uses the CPU and the memory
+ttf-jetbrains-mono-nerd
+adw-gtk-theme           # dark GTK3 apps (LibreOffice, dialogs) like the GTK4 ones; set in sway/config
+papirus-icon-theme      # icons for apps, files and notifications
+capitaine-cursors       # mouse cursor
+noto-fonts
+noto-fonts-emoji
+
+# --- apps
+firefox
+libreoffice-fresh
+zathura                 # PDFs
+zathura-pdf-mupdf
+thunar                  # files
+thunar-volman
+gvfs                    # USB sticks mount on their own in thunar
+imv                     # pictures
+mousepad                # plain text files
+
+# --- language: Spanish. Change them for yours (pacman -Ss firefox-i18n) or delete them.
+firefox-i18n-es-es
+libreoffice-fresh-es
+hunspell-es_es

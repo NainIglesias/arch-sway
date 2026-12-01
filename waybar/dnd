@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Do not disturb: mako's do-not-disturb mode (mako/config) hides the notifications and keeps them.
+# Linked to ~/.config/waybar/dnd by install.sh.
+#
+#   dnd          JSON for waybar "custom/dnd": a bell, crossed out in do not disturb with how many wait
+#   dnd toggle   click or Super+n: on or off
+#
+# Turning it off does not throw every waiting notification at you: one waits alone and simply shows,
+# two or more become a single card that lists them (app and title) and stays until clicked. The
+# originals go to mako's history, so `makoctl restore` still brings them back one by one.
+
+mode=do-not-disturb
+
+# notifications hidden by the mode (critical ones are not hidden, so they do not count)
+waiting() {
+  local list
+  list=$(makoctl list 2>/dev/null)
+  echo $(($(grep -c '^Notification' <<<"$list") - $(grep -c 'Urgency: critical' <<<"$list")))
+}
+
+# the card that sums up what arrived: makoctl list -j on stdin, pango markup out
+summary() {
+  /usr/bin/python3 -I -c '
+import html, json, re, sys
+items = [n for n in json.load(sys.stdin) if n.get("urgency") != "critical"]
+def plain(s):
+    return " ".join(re.sub(r"<[^>]*>", "", s or "").split())
+lines = []
+for n in items[:6]:
+    app = plain(n.get("app_name")) or "?"
+    text = ": ".join(t for t in (plain(n.get("summary")), plain(n.get("body"))) if t)
+    room = 42 - len(app)  # one line each in the 460 px card (mako/config)
+    if len(text) > room:
+        text = text[:room - 1] + "…"
+    lines.append(f"<span color=\"#565f89\">{html.escape(app)}</span>  {html.escape(text)}")
+if len(items) > 6:
+    lines.append(f"<span color=\"#565f89\">and {len(items) - 6} more</span>")
+print("\n".join(lines))
+'
+}
+
+case "${1:-}" in
+  toggle)
+    if makoctl mode | grep -qx "$mode"; then
+      n=$(waiting)
+      if [ "$n" -ge 2 ]; then
+        body=$(makoctl list -j | summary)
+        makoctl dismiss -a
+        makoctl mode -r "$mode" >/dev/null
+        notify-send -a "Do not disturb" -i preferences-desktop-notification-bell -t 0 \
+          "$n notifications while you were busy" "$body"
+      else
+        makoctl mode -r "$mode" >/dev/null
+      fi
+    else
+      makoctl mode -a "$mode" >/dev/null
+    fi
+    pkill -RTMIN+10 waybar
+    ;;
+  *)
+    if makoctl mode 2>/dev/null | grep -qx "$mode"; then
+      n=$(waiting)
+      text="󰂛"
+      [ "$n" -gt 0 ] && text+=" $n"
+      printf '{"text": "%s", "tooltip": "Do not disturb: %s waiting, you get them when you turn it off\\nclick or Super+n: off", "class": "on"}\n' "$text" "$n"
+    else
+      printf '{"text": "󰂚", "tooltip": "Notifications on\\nclick or Super+n: do not disturb", "class": "off"}\n'
+    fi
+    ;;
+esac

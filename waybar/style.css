@@ -1,0 +1,70 @@
+/* waybar, tokyonight night. Managed by arch-sway (linked to ~/.config/waybar/style.css).
+   The bar itself is transparent: every block is a rounded pill floating over the wallpaper. */
+* {
+  font-family: "JetBrainsMono Nerd Font";
+  font-size: 13px;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+}
+window#waybar {
+  background: transparent;
+  color: #c0caf5;
+}
+tooltip {
+  background: #1a1b26;
+  border: 1px solid #414868;
+  border-radius: 10px;
+}
+tooltip label {
+  color: #c0caf5;
+  padding: 2px 4px;
+}
+
+/* --- the pills */
+#workspaces, #mode, #clock, #custom-updates, #toggles, #system, #tray {
+  background: rgba(26, 27, 38, 0.92);
+  border: 1px solid #292e42;
+  border-radius: 12px;
+  margin: 0 3px;
+  padding: 0 12px;
+}
+#workspaces { padding: 0 3px; }
+#system, #toggles { padding: 0 6px; }
+#custom-awake, #custom-nightlight, #custom-dnd { padding: 0 6px; }
+#pulseaudio, #backlight, #bluetooth, #network, #battery { padding: 0 6px; }
+
+/* --- workspaces: the current one is a blue pill inside the pill */
+#workspaces button {
+  padding: 0 8px;
+  margin: 3px 1px;
+  color: #565f89;
+  background: transparent;
+  border-radius: 9px;
+  box-shadow: none;
+  text-shadow: none;
+}
+#workspaces button:hover { background: #292e42; color: #c0caf5; }
+#workspaces button.focused { color: #1a1b26; background: #7aa2f7; }
+#workspaces button.urgent { color: #1a1b26; background: #f7768e; }
+#mode { color: #1a1b26; background: #bb9af7; border-color: #bb9af7; }
+
+#clock { font-weight: bold; }
+
+/* --- each item its own colour, grey when off */
+#pulseaudio { color: #7aa2f7; }
+#backlight { color: #e0af68; }
+#network { color: #bb9af7; }
+#battery { color: #9ece6a; }
+#custom-nightlight { color: #bb9af7; }
+#custom-dnd { color: #7aa2f7; }
+#custom-updates { color: #7aa2f7; }
+#pulseaudio.muted, #network.disconnected, #bluetooth.off, #bluetooth.disabled, #custom-awake.off, #custom-nightlight.off { color: #565f89; }
+#bluetooth.connected { color: #7aa2f7; }
+#battery.warning:not(.charging) { color: #e0af68; }
+#battery.critical:not(.charging) { color: #1a1b26; background: #f7768e; border-radius: 8px; }
+
+/* --- states that light up */
+#custom-updates.kernel { border-color: #e0af68; }
+#custom-dnd.on { color: #f7768e; }
+#custom-awake.on { color: #1a1b26; background: #e0af68; border-radius: 8px; margin: 4px 0; }

@@ -1,0 +1,16 @@
+#!/bin/sh
+# $lock in sway/config (Super+Escape, 5 min idle, before suspend). Linked to ~/.config/sway/lock.
+# Wipes the clipboard history first, so a copied password does not stay in it (on disk, in
+# ~/.cache/cliphist) after you walk away. Then locks, whatever the wipe did.
+cliphist wipe 2>/dev/null
+# already locked (idle timeout, then the lid): nothing to do
+pidof -q hyprlock && exit 0
+# hyprlock (hyprlock/hyprlock.conf) stays in the foreground until unlocked, so it runs in the
+# background here: swayidle waits for this script before suspending. If hyprlock cannot start, or
+# dies while locked (sway then shows a red screen), plain swaylock takes over. Its log (config
+# errors) is in $XDG_RUNTIME_DIR/hyprlock.log until the next lock.
+{
+  hyprlock >"${XDG_RUNTIME_DIR:-/tmp}/hyprlock.log" 2>&1 || swaylock -c 1a1b26
+} &
+# give it a moment to cover the screen before the laptop sleeps
+sleep 1

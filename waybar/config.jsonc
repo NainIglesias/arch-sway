@@ -1,0 +1,122 @@
+// waybar, managed by arch-sway (linked to ~/.config/waybar/config.jsonc).
+{
+  "layer": "top",
+  "position": "top",
+  // floats over the desktop: each block is a rounded "pill" (style.css), the gaps show the wallpaper
+  "height": 30,
+  "margin-top": 5,
+  "margin-left": 6,
+  "margin-right": 6,
+  "modules-left": ["sway/workspaces", "sway/mode"],
+  "modules-center": ["clock"],
+  "modules-right": ["custom/updates", "group/toggles", "group/system", "tray"],
+
+  // the switches: keep the screen awake, night light, do not disturb
+  "group/toggles": {
+    "orientation": "horizontal",
+    "modules": ["custom/awake", "custom/nightlight", "custom/dnd"]
+  },
+  // sound, light, Bluetooth, network and battery share one pill (light and battery only show on a laptop)
+  "group/system": {
+    "orientation": "horizontal",
+    "modules": ["pulseaudio", "backlight", "bluetooth", "network", "battery"]
+  },
+
+  "sway/workspaces": { "disable-scroll": true },
+  "clock": {
+    "format": "{:%a %d %b  %H:%M}",
+    "tooltip-format": "<tt>{calendar}</tt>"
+  },
+  // Package updates (checkupdates, no root): 󰏔 N, the list in the tooltip, hidden when there are
+  // none. Checked every hour; click upgrades in a floating terminal and refreshes it (signal 8).
+  "custom/updates": {
+    "exec": "~/.config/waybar/updates",
+    "return-type": "json",
+    "interval": 3600,
+    "signal": 8,
+    "on-click": "swaymsg '[app_id=\"updates\"] focus' || foot --app-id=updates ~/.config/waybar/updates upgrade"
+  },
+  // Click: the screen stays awake (no lock at 5 min, no screen off at 10) for a call, a talk or a
+  // long build, for 2 hours at most so it is not left on by mistake. Click again to go back.
+  // Closing the lid still locks. waybar/awake keeps the state, outside waybar, so a sway reload
+  // (which restarts waybar) does not turn it off.
+  "custom/awake": {
+    "exec": "~/.config/waybar/awake",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 12,
+    "on-click": "~/.config/waybar/awake toggle"
+  },
+  // Night light (wlsunset): warmer colours in the evening. Click: a menu to turn it off or on and
+  // pick the tone and the hours (kept in ~/.config/nightlight.conf); right click: off or on at
+  // once. Refreshed with signal 9.
+  "custom/nightlight": {
+    "exec": "~/.config/waybar/nightlight",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 9,
+    "on-click": "~/.config/waybar/nightlight menu",
+    "on-click-right": "~/.config/waybar/nightlight toggle"
+  },
+  // Do not disturb (mako's mode): the bell crossed out, with how many notifications wait hidden.
+  // Click or Super+n toggles it (refreshed with signal 10, and every 5 s for the count).
+  "custom/dnd": {
+    "exec": "~/.config/waybar/dnd",
+    "return-type": "json",
+    "interval": 5,
+    "signal": 10,
+    "on-click": "~/.config/waybar/dnd toggle"
+  },
+  "pulseaudio": {
+    "format": "{icon} {volume}%",
+    "format-muted": "󰝟 muted",
+    "format-icons": { "default": ["󰕿", "󰖀", "󰕾"] },
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    // right click: pavucontrol, to pick the headset or the mic for a call
+    "on-click-right": "swaymsg '[app_id=\"pavucontrol\"] focus' || pavucontrol"
+  },
+  "backlight": {
+    "format": "󰃠 {percent}%",
+    "on-scroll-up": "brightnessctl set 5%+",
+    "on-scroll-down": "brightnessctl set 5%-"
+  },
+  // Bluetooth: grey when off, the device (and its battery, if it reports one) when connected.
+  // Click: bluetui, floating, to scan, pair and connect.
+  "bluetooth": {
+    "format": "󰂯",
+    "format-off": "󰂲",
+    "format-disabled": "󰂲",
+    "format-no-controller": "",
+    "format-connected": "󰂱 {device_alias}",
+    "format-connected-battery": "󰂱 {device_alias} {device_battery_percentage}%",
+    "tooltip-format": "{controller_alias}: {num_connections} connected",
+    "tooltip-format-connected": "{device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}",
+    "tooltip-format-enumerate-connected-battery": "{device_alias} {device_battery_percentage}%",
+    "on-click": "swaymsg '[app_id=\"bluetui\"] focus' || foot --app-id=bluetui bluetui"
+  },
+  "network": {
+    "format-wifi": "󰖩 {essid}",
+    "format-ethernet": "󰈀 {ipaddr}",
+    "format-disconnected": "󰖪 offline",
+    "tooltip-format": "{ifname} {ipaddr}  {signalStrength}%",
+    "on-click": "swaymsg '[app_id=\"nmtui\"] focus' || foot --app-id=nmtui ~/.config/sway/network"
+  },
+  // Charge and time left (to empty, or to full while charging) in the bar; the draw in watts,
+  // the clock time it runs out and the battery health in the tooltip. smooth-power keeps the
+  // estimate from jumping with every refresh.
+  "battery": {
+    "interval": 30,
+    "smooth-power": true,
+    "states": { "warning": 25, "critical": 10 },
+    "format": "{icon} {capacity}%",
+    "format-discharging": "{icon} {capacity}% {time}",
+    "format-charging": "󰂄 {capacity}% {time}",
+    "format-time": "{H}h{m}",
+    "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰁹"],
+    "tooltip-format": "{timeTo}\nhealth {health}% · {cycles} cycles",
+    "tooltip-format-discharging": "{power:.1f} W, empty at {eta}\nhealth {health}% · {cycles} cycles",
+    "tooltip-format-charging": "{power:.1f} W, full at {eta}\nhealth {health}% · {cycles} cycles"
+  },
+  "tray": { "spacing": 8 }
+}

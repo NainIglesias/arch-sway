@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Night light: wlsunset warms the screen in the evening. Linked to ~/.config/waybar/nightlight by
+# install.sh. The tone and the hours are set from the bar (click the moon) and kept in
+# ~/.config/nightlight.conf, outside the repo, so it never records anything about this laptop.
+#
+#   nightlight          JSON for waybar "custom/nightlight": a moon when on, a crossed-out one when off
+#   nightlight start    start it with the saved settings (sway/config runs this at login)
+#   nightlight menu     click: fuzzel menu to turn it off or on, pick the tone and the hours
+#   nightlight toggle   right click: off for colour-sensitive work, again to bring it back
+
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/nightlight.conf"
+# defaults, overridden by the conf file
+night=20:00 day=08:00 warm=4000
+
+# the tones offered, warmest first: kelvin and a name
+tones=("3000 very warm" "3500 warm" "4000 medium" "4500 soft" "5000 very soft")
+
+load() {
+  local key value
+  [ -r "$conf" ] || return 0
+  while IFS='=' read -r key value; do
+    case "$key" in
+      night | day) [[ $value =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] && printf -v "$key" '%s' "$value" ;;
+      warm) [[ $value =~ ^[0-9]{4}$ ]] && ((value >= 1900 && value <= 6000)) && warm=$value ;;
+    esac
+  done <"$conf"
+}
+
+save() {
+  mkdir -p "$(dirname "$conf")"
+  printf '# night light (arch-sway waybar/nightlight): set from the bar, click the moon\nnight=%s\nday=%s\nwarm=%s\n' \
+    "$night" "$day" "$warm" >"$conf"
+}
+
+running() { pgrep -xu "$UID" wlsunset >/dev/null; }
+stop() { pkill -xu "$UID" wlsunset; while running; do sleep 0.1; done; }
+start() { running || setsid -f wlsunset -s "$night" -S "$day" -t "$warm" >/dev/null 2>&1; }
+refresh() { pkill -RTMIN+9 waybar; }
+
+tone_name() {
+  local t
+  for t in "${tones[@]}"; do [ "${t%% *}" = "$1" ] && { echo "${t#* }"; return; }; done
+  echo "custom"
+}
+
+# fuzzel list: $1 lines, $2 prompt, $3 the entry selected at first
+pick() { fuzzel --dmenu --width 34 --lines "$1" --prompt "$2  " --select "${3:-}"; }
+
+# the screen at that tone for a few seconds, whatever the time (low and high temperature almost equal)
+preview() {
+  local was_on=""
+  running && was_on=1 && stop
+  timeout 3 wlsunset -t "$1" -T "$(($1 + 1))" >/dev/null 2>&1
+  [ -n "$was_on" ] && start
+}
+
+# HH:MM every half hour from $1 to $2 (hours), the current one marked
+hours() {
+  local h m current=$3
+  for ((h = $1; h <= $2; h++)); do
+    for m in 00 30; do
+      printf -v t '%02d:%s' "$h" "$m"
+      [ "$t" = "$current" ] && echo "$t  ●" || echo "$t"
+    done
+  done
+}
+
+menu() {
+  local state choice t
+  running && state="on" || state="off"
+  choice=$(
+    {
+      [ "$state" = on ] && echo "󱩌  Turn off" || echo "󰖔  Turn on"
+      echo "󰌵  Tone: $warm K ($(tone_name "$warm"))"
+      echo "󰖚  Warm from: $night"
+      echo "󰖛  Until: $day"
+    } | pick 4 "night light"
+  ) || return 0
+  case "$choice" in
+    *"Turn off"*) stop ;;
+    *"Turn on"*) start ;;
+    *Tone*)
+      choice=$(for t in "${tones[@]}"; do
+        if [ "${t%% *}" = "$warm" ]; then echo "${t%% *} K  ${t#* }  ●"; else echo "${t%% *} K  ${t#* }"; fi
+      done | pick "${#tones[@]}" "tone" "$warm K") || return 0
+      t=${choice%% *}
+      [[ $t =~ ^[0-9]{4}$ ]] || return 0
+      warm=$t
+      save
+      preview "$warm"
+      running && { stop; start; }
+      ;;
+    *"Warm from"*)
+      choice=$(hours 17 23 "$night" | pick 14 "warm from" "$night") || return 0
+      choice=${choice%% *}
+      [[ $choice =~ ^[0-9]{2}:[0-9]{2}$ ]] || return 0
+      night=$choice
+      save
+      running && { stop; start; }
+      ;;
+    *Until*)
+      choice=$(hours 5 10 "$day" | pick 12 "until" "$day") || return 0
+      choice=${choice%% *}
+      [[ $choice =~ ^[0-9]{2}:[0-9]{2}$ ]] || return 0
+      day=$choice
+      save
+      running && { stop; start; }
+      ;;
+  esac
+}
+
+load
+case "${1:-}" in
+  start) start ;;
+  menu) menu; refresh ;;
+  toggle)
+    if running; then stop; else start; fi
+    refresh
+    ;;
+  *)
+    tip="from $night to $day, $warm K ($(tone_name "$warm"))\\nclick: settings · right click: "
+    if running; then
+      printf '{"text": "󰖔", "tooltip": "Night light on: %soff", "class": "on"}\n' "$tip"
+    else
+      printf '{"text": "󱩌", "tooltip": "Night light off: true colours\\n%son", "class": "off"}\n' "$tip"
+    fi
+    ;;
+esac

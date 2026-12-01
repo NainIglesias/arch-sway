@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Print / Shift+Print (sway/config): a region of the screen, picked with slurp, to the clipboard
+# or to ~/Pictures, with a notification saying where it went. Esc while picking cancels and leaves
+# the clipboard as it was. Linked to ~/.config/sway/screenshot by install.sh.
+#
+#   screenshot          to the clipboard
+#   screenshot save     to ~/Pictures/<date>.png
+
+region=$(slurp) || exit 0
+if [ "${1:-}" = save ]; then
+  mkdir -p ~/Pictures
+  file=~/Pictures/$(date +%F_%H-%M-%S).png
+  grim -g "$region" "$file" && notify-send -a Screenshot -i "$file" "Saved" "${file/#$HOME/\~}"
+else
+  grim -g "$region" - | wl-copy --type image/png && notify-send -a Screenshot "Copied to the clipboard" "Ctrl+v pastes it"
+fi

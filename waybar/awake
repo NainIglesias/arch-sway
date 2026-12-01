@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Keep awake (the coffee cup in the bar) and the idle lock behind it. Linked to ~/.config/waybar/awake
+# by install.sh. sway/config runs `awake start` at login instead of swayidle.
+#
+#   awake          JSON for waybar "custom/awake": a full cup while it is on, with when it ends
+#   awake start    swayidle as usual: lock after 5 min idle, screen off after 10, lock before sleep
+#   awake toggle   click: on for 2 hours at most, or off again
+#   awake off      back to the usual (the 2-hour timer calls this)
+#
+# The state lives here, not in waybar: waybar's own idle_inhibitor was lost each time sway reloaded
+# its config (that restarts waybar), and then the screen locked at once if you had been idle a while.
+# On, swayidle runs with only its lock before sleep (closing the lid still locks); off, it runs
+# again from scratch, so the 5 minutes start counting then.
+
+lock=~/.config/sway/lock
+state="${XDG_RUNTIME_DIR:-/tmp}/awake"   # while on: "<end epoch> <timer pid>"
+hours=2
+
+idle() {
+  pkill -xu "$UID" swayidle
+  if [ "${1:-}" = awake ]; then
+    setsid -f swayidle -w before-sleep "$lock" >/dev/null 2>&1
+  else
+    setsid -f swayidle -w \
+      timeout 300 "$lock" \
+      timeout 600 'swaymsg "output * power off"' resume 'swaymsg "output * power on"' \
+      before-sleep "$lock" >/dev/null 2>&1
+  fi
+}
+
+refresh() { pkill -RTMIN+12 waybar; }
+
+on() {
+  local end=$(($(date +%s) + hours * 3600))
+  idle awake
+  # the timer, in its own process group so turning it off by hand stops the sleep too
+  # shellcheck disable=SC2016 # expanded by that sh
+  setsid sh -c 'sleep "$1" && exec "$0" off' "$0" "$((hours * 3600))" </dev/null >/dev/null 2>&1 &
+  echo "$end $!" >"$state"
+}
+
+off() {
+  local end pid
+  if [ -r "$state" ]; then
+    read -r end pid <"$state"
+    rm -f "$state"
+    # by hand: stop the timer (when the timer itself calls this, it is already done sleeping)
+    [ -n "$pid" ] && [ "$pid" != "$PPID" ] && [ "$pid" != "$$" ] && kill -- "-$pid" 2>/dev/null
+  fi
+  idle
+}
+
+case "${1:-}" in
+  start) rm -f "$state"; idle ;;
+  toggle)
+    if [ -r "$state" ]; then off; else on; fi
+    refresh
+    ;;
+  off) off; refresh ;;
+  *)
+    if [ -r "$state" ]; then
+      read -r end _ <"$state"
+      printf '{"text": "󰅶", "tooltip": "Screen stays awake until %s\\nclick: let it lock again", "class": "on"}\n' \
+        "$(date -d "@$end" +%H:%M)"
+    else
+      printf '%s\n' '{"text": "󰛊", "tooltip": "Screen locks after 5 min idle\nclick: keep it awake for up to 2 h", "class": "off"}'
+    fi
+    ;;
+esac
